@@ -7,9 +7,13 @@ import { pdfName, quotationPdf } from './lib/pdf';
 import { PackagesPage } from './pages/PackagesPage';
 import { emptyDraft, NewQuotePage } from './pages/NewQuotePage';
 import { QuotationsPage } from './pages/QuotationsPage';
-import { BusinessPage } from './pages/BusinessPage';
+import { CompanyPage } from './pages/CompanyPage';
+import { CostItemsPage } from './pages/CostItemsPage';
 
-const TABS = [['packages', 'Packages'], ['new-quote', 'New quotation'], ['quotations', 'Quotations'], ['business', 'Business']] as const;
+const TABS = [
+  ['cost-items', 'Cost items'], ['packages', 'Packages'], ['new-invoice', 'New invoice'],
+  ['invoices', 'Invoices'], ['company', 'Company'],
+] as const;
 type Tab = (typeof TABS)[number][0];
 const tabFromHash = (): Tab => TABS.find(([id]) => `#${id}` === location.hash)?.[0] ?? 'packages';
 
@@ -21,7 +25,11 @@ export default function App() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  useHotState({ tab, selected, draft }, (s) => { setTab(s.tab); setSelected(s.selected); setDraft(s.draft); });
+  useHotState({ tab, selected, draft }, (s) => {
+    setTab(s.tab);
+    setSelected(s.selected);
+    if (Array.isArray(s.draft?.lines)) setDraft(s.draft);
+  });
 
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());
@@ -51,8 +59,8 @@ export default function App() {
 
   const saveQuote = (q: Quotation, andDownload: boolean) => {
     setData((d) => ({ ...d, quotations: [q, ...d.quotations], nextQuoteNumber: d.nextQuoteNumber + 1 }));
-    setDraft(emptyDraft(draft.packageId, draft.grade));
-    go('quotations');
+    setDraft(emptyDraft(draft.lines[0]?.packageId ?? data.packages[0].id, draft.lines[0]?.grade ?? 'A'));
+    go('invoices');
     setOpenId(q.id);
     if (andDownload) download(q);
     else setMessage(`Saved ${q.number}`);
@@ -60,7 +68,7 @@ export default function App() {
 
   const openTab = (id: Tab) => {
     // Start a fresh draft from whatever is selected on the Packages tab.
-    if (id === 'new-quote' && !draft.client.name) setDraft(emptyDraft(selected.packageId, selected.grade));
+    if (id === 'new-invoice' && !draft.client.name && draft.lines.length <= 1) setDraft(emptyDraft(selected.packageId, selected.grade));
     go(id);
   };
 
@@ -69,7 +77,7 @@ export default function App() {
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line pt-5">
         <div className="min-w-0 pb-3">
           <h1 className="break-words font-display text-2xl font-semibold text-brand">{data.business.name || 'Wedding package studio'}</h1>
-          <p className="text-xs text-muted">Wedding packages and quotations</p>
+          <p className="text-xs text-muted">Wedding packages and invoices</p>
         </div>
         <nav className="flex max-w-full gap-1 overflow-x-auto" aria-label="Sections">
           {TABS.map(([id, label]) => (
@@ -81,17 +89,25 @@ export default function App() {
         </nav>
       </header>
 
-      {saveFailed && <p role="alert" className="panel mt-4 !border-bad p-3 text-sm text-bad">This browser is not saving your changes. Download a backup from the Business tab before you close the page.</p>}
+      {saveFailed && <p role="alert" className="panel mt-4 !border-bad p-3 text-sm text-bad">This browser is not saving your changes. Download a backup from the Company tab before you close the page.</p>}
 
       <main className="pt-5">
         {tab === 'packages' && (
           <PackagesPage data={data} update={setData} packageId={selected.packageId} gradeId={selected.grade}
             onSelect={(packageId, grade) => setSelected({ packageId, grade })}
-            onQuote={() => { setDraft({ ...draft, packageId: selected.packageId, grade: selected.grade }); go('new-quote'); }} />
+            onQuote={() => {
+              // A draft that is already under way gets this package added; otherwise start from it.
+              const line = { packageId: selected.packageId, grade: selected.grade };
+              const started = draft.client.name.trim() !== '' || draft.lines.length > 1;
+              const already = draft.lines.some((l) => l.packageId === line.packageId && l.grade === line.grade);
+              setDraft(started ? (already ? draft : { ...draft, lines: [...draft.lines, line] }) : { ...draft, lines: [line] });
+              go('new-invoice');
+            }} />
         )}
-        {tab === 'new-quote' && <NewQuotePage data={data} draft={draft} setDraft={setDraft} onSave={saveQuote} />}
-        {tab === 'quotations' && <QuotationsPage data={data} update={setData} openId={openId} setOpenId={setOpenId} onDownload={download} onNew={() => openTab('new-quote')} />}
-        {tab === 'business' && <BusinessPage data={data} update={setData} notify={setMessage} />}
+        {tab === 'new-invoice' && <NewQuotePage data={data} draft={draft} setDraft={setDraft} onSave={saveQuote} />}
+        {tab === 'invoices' && <QuotationsPage data={data} update={setData} openId={openId} setOpenId={setOpenId} onDownload={download} onNew={() => openTab('new-invoice')} />}
+        {tab === 'cost-items' && <CostItemsPage data={data} update={setData} />}
+        {tab === 'company' && <CompanyPage data={data} update={setData} notify={setMessage} />}
       </main>
 
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 flex justify-center px-4">
