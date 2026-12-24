@@ -13,11 +13,11 @@ export function QuotationsPage({ data, update, openId, setOpenId, onDownload, on
   const open = data.quotations.find((q) => q.id === openId);
 
   if (open) {
-    const profit = open.price - open.internalCost;
+    const profit = open.total - open.internalCost;
     return (
       <div className="mx-auto max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" className="btn-link" onClick={() => setOpenId(null)}>← All quotations</button>
+          <button type="button" className="btn-link" onClick={() => setOpenId(null)}>← All invoices</button>
           <div className="flex gap-2">
             <button type="button" className="btn" onClick={() => setDeleting(open)}>Delete</button>
             <button type="button" className="btn btn-primary" onClick={() => onDownload(open)}>Download PDF</button>
@@ -29,7 +29,7 @@ export function QuotationsPage({ data, update, openId, setOpenId, onDownload, on
           {open.missingCosts > 0 && <span className="text-warn"> ({open.missingCosts} items had no cost)</span>}
         </p>
         <QuotationSheet q={open} />
-        {deleting && <Confirm title="Delete quotation?" action="Delete" message={`${deleting.number} for ${deleting.client.name} will be permanently deleted.`}
+        {deleting && <Confirm title="Delete invoice?" action="Delete" message={`${deleting.number} for ${deleting.client.name} will be permanently deleted.`}
           onConfirm={() => { update((d) => ({ ...d, quotations: d.quotations.filter((q) => q.id !== deleting.id) })); setOpenId(null); }}
           onClose={() => setDeleting(null)} />}
       </div>
@@ -39,11 +39,11 @@ export function QuotationsPage({ data, update, openId, setOpenId, onDownload, on
   return (
     <section className="panel">
       <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h2 className="font-display text-lg font-semibold">Saved quotations</h2>
-        <button type="button" className="btn btn-primary" onClick={onNew}>New quotation</button>
+        <h2 className="font-display text-lg font-semibold">Saved invoices</h2>
+        <button type="button" className="btn btn-primary" onClick={onNew}>New invoice</button>
       </header>
       {data.quotations.length === 0 ? (
-        <p className="px-4 py-8 text-sm text-muted">No quotations yet. Each one you save keeps its own copy of the package, so later price changes leave it as it was.</p>
+        <p className="px-4 py-8 text-sm text-muted">No invoices yet. Each one you save keeps its own copy of the package, so later price changes leave it as it was.</p>
       ) : (
         <ul className="divide-y divide-line">
           {data.quotations.map((q) => (
@@ -51,9 +51,12 @@ export function QuotationsPage({ data, update, openId, setOpenId, onDownload, on
               <button type="button" onClick={() => setOpenId(q.id)} className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-paper">
                 <span className="min-w-0 break-words">
                   <span className="block text-sm font-bold">{q.client.name}</span>
-                  <span className="block text-xs text-muted">{q.number} · {q.packageName}, Grade {q.grade} · {niceDate(q.issuedOn)}</span>
+                  <span className="block text-xs text-muted">
+                    {q.number} · {q.lines.map((l) => `${l.packageName}, Grade ${l.grade}`).join(' + ')}
+                    {q.discount > 0 && ` · ${+q.discountPercent.toFixed(2)}% off`} · {niceDate(q.issuedOn)}
+                  </span>
                 </span>
-                <span className="text-sm font-bold tabular-nums">{lkr(q.price)}</span>
+                <span className="text-sm font-bold tabular-nums">{lkr(q.total)}</span>
               </button>
             </li>
           ))}

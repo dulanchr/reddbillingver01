@@ -1,4 +1,4 @@
-import type { Grade, Item, Package } from './types';
+import type { CostItem, Grade, Item, Package } from './types';
 import { uid } from '../lib/format';
 
 /**
@@ -17,14 +17,14 @@ type Seed = [name: string, quantity?: number, spec?: string];
 const grade = (price: number | null, seeds: Seed[]): Grade => ({
   price,
   items: seeds.map(([name, quantity = 1, spec = '']): Item => ({
-    id: uid(), kind: 'feature', name, description: '', quantity, spec, unitCost: null,
+    id: uid(), kind: 'feature', name, description: '', quantity, spec, costItemId: null, unitCost: null,
   })),
 });
 
 const wedding: ServiceDefinition = {
   id: 'wedding',
   label: 'Wedding photography',
-  documentTitle: 'Wedding photography quotation',
+  documentTitle: 'Wedding photography',
   seedPackages: () => [
     {
       id: uid(),
@@ -56,3 +56,17 @@ const wedding: ServiceDefinition = {
 
 export const SERVICES: ServiceDefinition[] = [wedding];
 export const serviceById = (id: string) => SERVICES.find((s) => s.id === id) ?? wedding;
+
+/** Example cost items with no prices, so the list is not empty on first use. */
+export const seedCostItems = (): CostItem[] => ([
+  ['Album', '12x24', 'Albums', 'album'],
+  ['Photobook album', '16x24', 'Albums', 'album'],
+  ['Photobook album', '18x24', 'Albums', 'album'],
+  ['Enlargement', '12x14', 'Prints', 'print'],
+  ['Enlargement', '16x24', 'Prints', 'print'],
+  ['Photo print', '8x12', 'Prints', 'print'],
+  ['Cameraman', '', 'Staff', 'day'],
+  ['Transport', '', 'Other', 'trip'],
+] as const).map(([name, spec, category, unit]) => ({
+  id: uid(), name, spec, category, unit, unitCost: null, notes: '',
+}));
